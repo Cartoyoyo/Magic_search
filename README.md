@@ -41,11 +41,11 @@
 | Parcelle du cadastre · Cadastral parcel | Avec une commune · With a town | Zoom sur la parcelle · Zoom to the parcel |
 |:---:|:---:|:---:|
 | ![Recherche de parcelle](screenshot/parcelle_liste.png) | ![Parcelle et commune](screenshot/parcelle_commune.png) | ![Zoom sur la parcelle](screenshot/parcelle_zoom.png) |
-| `ab 140` : les parcelles de ce numéro, les plus proches d'abord<br>*`ab 140`: parcels with that number, nearest first* | `ab 12 cusset` : la commune désigne la parcelle<br>*`ab 12 cusset`: the town picks the parcel* | Contour, surface et IDU de la parcelle choisie<br>*Outline, area and IDU of the chosen parcel* |
+| `ab 140` : les parcelles de ce numéro, les plus proches d'abord<br>*`ab 140`: parcels with that number, nearest first* | `ab 12 courseval` : la commune désigne la parcelle<br>*`ab 12 courseval`: the town picks the parcel* | Contour, surface et IDU de la parcelle choisie<br>*Outline, area and IDU of the chosen parcel* |
 
 <sub>Données réseau fictives posées sur de vraies adresses BAN de Vichy · fond de carte © contributeurs OpenStreetMap<br>Fictitious network data placed on real BAN addresses in Vichy · basemap © OpenStreetMap contributors</sub>
 
-<sub>Captures « parcelle » : plan cadastral © IGN (Géoplateforme), sans noms de rues ni de villes<br>"Parcel" screenshots: cadastral plan © IGN (Géoplateforme), no street or town names</sub>
+<sub>Captures « parcelle » : plan cadastral © IGN (Géoplateforme), sans noms de rues ni de villes ; noms de communes fictifs<br>"Parcel" screenshots: cadastral plan © IGN (Géoplateforme), no street or town names; town names are fictitious</sub>
 
 </div>
 
@@ -162,10 +162,10 @@ Si le géocodeur ne répond pas, la liste le dit au lieu de rester muette : une 
 
 Tapez la **section** puis le **numéro** de la parcelle, dans la barre normale : `AB 12`, `ab12`, `AB0012` ou `0D0208` (une section d'une lettre s'écrit avec ou sans le `0` du cadastre). Aucun mode à activer, aucun zoom minimal.
 
-- **Sans commune**, le numéro **exact** est cherché dans un rayon de **20 km** autour du centre de la carte. Les parcelles trouvées sont classées par distance et portent leur commune et leur surface : `AB 140 · Vichy · 480 m² · 3 m`, `AB 140 · Bellerive-sur-Allier · 885 m² · 2,2 km`… Le même numéro existe dans plusieurs communes, c'est pourquoi la commune est toujours affichée.
-- **Avec une commune**, la parcelle est cherchée dans cette commune, **partout en France** : `AB 12 Cusset`, `Cusset AB 12`, `ab 12 le mayet`, ou un code INSEE (`AB 12 03095`). Un début ou un milieu de nom suffit, les accents et les tirets sont ignorés.
+- **Sans commune**, le numéro **exact** est cherché dans un rayon de **20 km** autour du centre de la carte. Les parcelles trouvées sont classées par distance et portent leur commune et leur surface : `AB 140 · Vauly · 480 m² · 3 m`, `AB 140 · Rivemont-sur-Loire · 885 m² · 2,2 km`… Le même numéro existe dans plusieurs communes, c'est pourquoi la commune est toujours affichée.
+- **Avec une commune**, la parcelle est cherchée dans cette commune, **partout en France** : `AB 12 Courseval`, `Courseval AB 12`, `ab 12 le mayet`, ou un code INSEE (`AB 12 03095`). Un début ou un milieu de nom suffit, les accents et les tirets sont ignorés.
 - **Au survol**, le contour de la parcelle s'allume ; **au clic**, la carte zoome dessus (jamais plus près que 1:500) et la barre de messages de QGIS rappelle la commune, la surface et l'identifiant **IDU**. Le contour reste affiché 8 secondes.
-- **Aucune parcelle trouvée** : la liste le dit au lieu de rester vide, et propose la suite — « ajoutez la commune », ou, quand la commune est donnée, les sections qui portent ce numéro (`a212 vichy` : « le n° 212 existe à Vichy en section AC, AD, AE… », la section A n'existant pas à Vichy).
+- **Aucune parcelle trouvée** : la liste le dit au lieu de rester vide, et propose la suite — « ajoutez la commune », ou, quand la commune est donnée, les sections qui portent ce numéro (`a212 vauly` : « le n° 212 existe à Vauly en section AC, AD, AE… », la section A n'existant pas à Vauly).
 
 Les parcelles sont lues sur le **WFS du cadastre de la Géoplateforme IGN** (couche `PARCELLAIRE_EXPRESS`, Lambert 93). L'IGN n'est interrogé que si la saisie a la forme *section + numéro* : un numéro de regard (`REG 12`), de filière (`AAA005`) ou une adresse ne lui envoie rien. La recherche est active avec le géocodeur **BAN** (France), dans la barre flottante comme dans le panneau ancrable, et n'a besoin d'aucune couche du projet.
 
