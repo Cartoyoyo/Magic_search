@@ -13,7 +13,7 @@
 
 [![QGIS](https://img.shields.io/badge/QGIS-3.16%20%7C%204.x-green?logo=qgis&logoColor=white)](https://qgis.org)
 [![Qt](https://img.shields.io/badge/Qt-5%20%7C%206-41cd52?logo=qt&logoColor=white)](#-qgis-3-et-qgis-4)
-[![Version](https://img.shields.io/badge/version-2.2.0-blue)](metadata.txt)
+[![Version](https://img.shields.io/badge/version-2.3.0-blue)](metadata.txt)
 [![License](https://img.shields.io/badge/license-GPL%20v3-orange)](LICENSE)
 [![Langues](https://img.shields.io/badge/langues-FR%20%7C%20EN%20%7C%20ES%20%7C%20PT%20%7C%20DE-purple)](#-langues--languages)
 [![Dépendances](https://img.shields.io/badge/d%C3%A9pendances-aucune-lightgrey)](#-prérequis)
@@ -37,6 +37,11 @@
 |:---:|:---:|:---:|
 | ![Surbrillance au survol](screenshot/survol.png) | ![Adresse au clic](screenshot/adresse_au_clic.png) | ![Vue de rue](screenshot/vue_de_rue.png) |
 | Les 13 tronçons en fonte s'allument<br>*The 13 cast-iron sections light up* | Repère sur la carte, adresse BAN dans la barre<br>*Marker on the map, BAN address in the bar* | Google Street View, Mapillary, Panoramax, Bing<br>*Pick a service, then click the map* |
+
+| Parcelle du cadastre · Cadastral parcel | Avec une commune · With a town | Zoom sur la parcelle · Zoom to the parcel |
+|:---:|:---:|:---:|
+| ![Recherche de parcelle](screenshot/parcelle_liste.png) | ![Parcelle et commune](screenshot/parcelle_commune.png) | ![Zoom sur la parcelle](screenshot/parcelle_zoom.png) |
+| `ab 140` : les parcelles de ce numéro, les plus proches d'abord<br>*`ab 140`: parcels with that number, nearest first* | `ab 12 cusset` : la commune désigne la parcelle<br>*`ab 12 cusset`: the town picks the parcel* | Contour, surface et IDU de la parcelle choisie<br>*Outline, area and IDU of the chosen parcel* |
 
 <sub>Données réseau fictives posées sur de vraies adresses BAN de Vichy · fond de carte © contributeurs OpenStreetMap<br>Fictitious network data placed on real BAN addresses in Vichy · basemap © OpenStreetMap contributors</sub>
 
@@ -83,6 +88,7 @@ Le coût de cette recherche instantanée est payé une seule fois, et quand vous
 | **Géocodeur injoignable signalé** | Sans réseau, sans réponse au bout de 10 s ou sur erreur du service, une ligne **⚠ BAN indisponible** prend la place des adresses et en donne la cause, au lieu d'une liste qui ressemble à une recherche sans réponse |
 | **Recherche dans les couches** | Recherche instantanée dans tous les champs de toutes les couches vectorielles du projet, sans écrire une expression |
 | **Recherche par mots** | Tous les mots, dans n'importe quel ordre : `chatel step` trouve « STEP Chatel Montagne ». Tirets, apostrophes, barres, points et parenthèses sont ignorés, chaque mot est surligné |
+| **Recherche de parcelle** | Tapez la section et le numéro : `AB 12`, `ab12` ou `0D0208`. Le numéro exact est cherché au cadastre (WFS de la Géoplateforme IGN) dans un rayon de 20 km autour du centre de la carte, quel que soit le zoom ; ajoutez une commune (`AB 12 Cusset`, ou un code INSEE) pour la chercher dans cette commune, partout en France. Survol = contour, clic = zoom et message (commune, surface, IDU) |
 | **Recherche de coordonnées** | Saisissez `45.123, 3.456` (WGS84) ou `652461, 6862050` (Lambert 93) : le plugin reconnaît le format et zoome |
 | **Géocodage inverse** | Menu **⋮ → Adresse au clic sur la carte** : cliquez sur la carte, l'adresse BAN la plus proche (rayon configurable, 25 m par défaut) s'affiche dans le champ ; une puce **?** rappelle que l'outil est actif |
 | **Vue de rue** | Bouton **jumelles** : Google Street View, Mapillary, Panoramax ou Bing Streetside s'ouvrent dans le navigateur sur le point cliqué — ou copie des coordonnées (WGS84 + Lambert 93) |
@@ -137,9 +143,9 @@ Les menus déroulants reprennent la charte de la barre (coins arrondis, survol t
 
 ### La liste de résultats
 
-Sous la pilule, une ligne par résultat : la valeur trouvée en gras, les mots cherchés surlignés, puis en gris la couche et le champ (ou le type d'adresse BAN : numéro, voie, lieu-dit, commune). Une bordure à la couleur de la source les distingue d'un coup d'œil — turquoise pour la BAN. À droite, la distance au centre de la carte pour une adresse ou des coordonnées, le nombre d'objets pour une valeur partagée par plusieurs entités.
+Sous la pilule, une ligne par résultat : la valeur trouvée en gras, les mots cherchés surlignés, puis en gris la couche et le champ (ou le type d'adresse BAN : numéro, voie, lieu-dit, commune). Une bordure à la couleur de la source les distingue d'un coup d'œil — turquoise pour la BAN, ambre pour le cadastre. À droite, la distance au centre de la carte pour une adresse ou des coordonnées, le nombre d'objets pour une valeur partagée par plusieurs entités.
 
-Les coordonnées viennent en tête, puis les adresses, puis les valeurs des couches. Quand les résultats sont nombreux, les lignes et le texte se resserrent pour en montrer davantage, puis la liste défile. Le pied indique combien de résultats sont affichés, rappelle **Tab** pour tout voir, et montre l'état de l'index avec une jauge.
+Les coordonnées viennent en tête, puis les parcelles du cadastre, les adresses, et enfin les valeurs des couches. Quand les résultats sont nombreux, les lignes et le texte se resserrent pour en montrer davantage, puis la liste défile. Le pied indique combien de résultats sont affichés, rappelle **Tab** pour tout voir, et montre l'état de l'index avec une jauge.
 
 Une paire de nombres est lue comme des coordonnées, dans les deux sens (latitude, longitude ou l'inverse) : la lecture la plus proche du centre de la carte vient en premier.
 
@@ -150,16 +156,33 @@ Si le géocodeur ne répond pas, la liste le dit au lieu de rester muette : une 
 | <img src="screenshot/coordonnees.png" width="400" alt="Recherche de coordonnées"/> | <img src="screenshot/ban_indisponible.png" width="400" alt="BAN indisponible"/> |
 | Deux lectures, la plus proche en tête | La cause à la place des adresses, les couches répondent |
 
+### Chercher une parcelle du cadastre
+
+Tapez la **section** puis le **numéro** de la parcelle, dans la barre normale : `AB 12`, `ab12`, `AB0012` ou `0D0208` (une section d'une lettre s'écrit avec ou sans le `0` du cadastre). Aucun mode à activer, aucun zoom minimal.
+
+- **Sans commune**, le numéro **exact** est cherché dans un rayon de **20 km** autour du centre de la carte. Les parcelles trouvées sont classées par distance et portent leur commune et leur surface : `AB 140 · Vichy · 480 m² · 3 m`, `AB 140 · Bellerive-sur-Allier · 885 m² · 2,2 km`… Le même numéro existe dans plusieurs communes, c'est pourquoi la commune est toujours affichée.
+- **Avec une commune**, la parcelle est cherchée dans cette commune, **partout en France** : `AB 12 Cusset`, `Cusset AB 12`, `ab 12 le mayet`, ou un code INSEE (`AB 12 03095`). Un début ou un milieu de nom suffit, les accents et les tirets sont ignorés.
+- **Au survol**, le contour de la parcelle s'allume ; **au clic**, la carte zoome dessus (jamais plus près que 1:500) et la barre de messages de QGIS rappelle la commune, la surface et l'identifiant **IDU**. Le contour reste affiché 8 secondes.
+- **Aucune parcelle trouvée** : la liste le dit au lieu de rester vide, et propose la suite — « ajoutez la commune », ou, quand la commune est donnée, les sections qui portent ce numéro (`a212 vichy` : « le n° 212 existe à Vichy en section AC, AD, AE… », la section A n'existant pas à Vichy).
+
+Les parcelles sont lues sur le **WFS du cadastre de la Géoplateforme IGN** (couche `PARCELLAIRE_EXPRESS`, Lambert 93). L'IGN n'est interrogé que si la saisie a la forme *section + numéro* : un numéro de regard (`REG 12`), de filière (`AAA005`) ou une adresse ne lui envoie rien. La recherche est active avec le géocodeur **BAN** (France), dans la barre flottante comme dans le panneau ancrable, et n'a besoin d'aucune couche du projet.
+
+| Section et numéro | Un numéro qui n'existe pas dans la commune |
+|:---:|:---:|
+| <img src="screenshot/parcelle_liste.png" width="400" alt="Parcelles AB 140"/> | <img src="screenshot/parcelle_constat.png" width="400" alt="Aucune parcelle A 212 à Vichy"/> |
+| Les plus proches d'abord, avec commune, surface et distance | Le constat, et les sections où ce numéro existe |
+
 ---
 
 ## ⌨️ Utilisation
 
 1. Cliquez sur l'icône **Magic Search** dans la barre d'outils, ou appuyez sur **`Ctrl+Alt+F`**.
 2. Tapez **au moins 2 caractères**. La recherche part à chaque frappe.
-3. Les résultats s'affichent dans une seule liste : coordonnées, adresses (**BAN** ou **OSM**), puis valeurs trouvées dans les couches. Plusieurs mots se tapent dans n'importe quel ordre.
+3. Les résultats s'affichent dans une seule liste : coordonnées, parcelles du cadastre, adresses (**BAN** ou **OSM**), puis valeurs trouvées dans les couches. Plusieurs mots se tapent dans n'importe quel ordre.
 4. **Survolez** un résultat pour voir la géométrie s'allumer sur la carte, **cliquez** (ou **Entrée**) pour zoomer dessus.
 5. Pour retrouver une adresse depuis la carte : menu **⋮ → Adresse au clic sur la carte**, puis clic sur le point voulu.
-6. Pour ouvrir une vue de rue : bouton **jumelles**, choisissez le service, puis clic sur la carte.
+6. Pour trouver une parcelle : tapez sa section et son numéro (`AB 12`), avec ou sans commune (`AB 12 Cusset`).
+7. Pour ouvrir une vue de rue : bouton **jumelles**, choisissez le service, puis clic sur la carte.
 
 > Astuce : un point que vous consultez souvent (poste de relevage, regard de référence) mérite un favori — menu **⋮ → Favoris → Ajouter**. Le zoom se fait ensuite en deux clics, sans rien retaper.
 
@@ -344,6 +367,7 @@ The cost of that instant search is paid once, and when you decide: indexing neve
 | **Unreachable geocoder shown** | No network, no answer within 10 s or a service error: a **⚠ BAN unavailable** line takes the place of the addresses and gives the cause, instead of a list that looks like a search with no answer |
 | **Layer search** | Instant search across every field of every vector layer, no expression to write |
 | **Word search** | All words, in any order: `chatel step` finds "STEP Chatel Montagne". Dashes, apostrophes, slashes, dots and brackets are ignored, each word is highlighted |
+| **Parcel search** | Type the section and number: `AB 12`, `ab12` or `0D0208`. The exact number is looked up in the cadastre (IGN Géoplateforme WFS) within 20 km of the map centre, whatever the zoom; add a town (`AB 12 Cusset`, or an INSEE code) to search that town, anywhere in France. Hover = outline, click = zoom and message (town, area, IDU) |
 | **Coordinate search** | Type `45.123, 3.456` (WGS84) or `652461, 6862050` (Lambert 93): the plugin detects the format and zooms |
 | **Reverse geocoding** | **⋮ → Address at map click** menu: click the map, the nearest BAN address (configurable radius, 25 m by default) appears in the field; a **?** chip shows the tool is active |
 | **Street view** | **Binoculars** button: Google Street View, Mapillary, Panoramax or Bing Streetside open in the browser at the clicked point — or copy the coordinates (WGS84 + Lambert 93) |
@@ -367,7 +391,7 @@ The cost of that instant search is paid once, and when you decide: indexing neve
 
 1. Click the **Magic Search** toolbar icon, or press **`Ctrl+Alt+F`**.
 2. Type **at least 2 characters**; the search runs on every keystroke.
-3. Results come in a single list: coordinates, addresses (**BAN** or **OSM**), then values found in the layers. Several words can be typed in any order.
+3. Results come in a single list: coordinates, cadastral parcels, addresses (**BAN** or **OSM**), then values found in the layers. Type a parcel as section + number (`AB 12`, or `AB 12 Cusset` to name the town). Several words can be typed in any order.
 4. **Hover** a result to highlight the geometry, **click** it (or press **Enter**) to zoom to it.
 5. **⋮ → Address at map click**, then a map click: shows the nearest BAN address.
 6. **Binoculars** button, pick a service, then a map click: opens the street view.
@@ -429,6 +453,7 @@ Un solo campo acepta una dirección, un valor de negocio (número de pozo, refer
 - **Geocodificador inaccesible señalado** : una línea « BAN no disponible » sustituye a las direcciones y explica la causa
 - **Búsqueda en todos los campos** de todas las capas vectoriales, sin escribir expresiones
 - **Búsqueda por palabras** en cualquier orden : `chatel step` encuentra « STEP Chatel Montagne »
+- **Búsqueda de parcela catastral** (Francia) : escriba la sección y el número (`AB 12`, o `AB 12 Cusset` para indicar el municipio) ; contorno al pasar el ratón, zoom al hacer clic
 - **Búsqueda de coordenadas** WGS84 y Lambert 93
 - **Geocodificación inversa** desde el menú **⋮** : clic en el mapa, dirección BAN más cercana (radio configurable, 25 m por defecto)
 - **Vista de calle** con el botón de **prismáticos** : Google Street View, Mapillary, Panoramax, Bing Streetside, o copiar las coordenadas
@@ -464,6 +489,7 @@ Um único campo aceita um endereço, um valor de negócio (número de caixa, ref
 - **Geocodificador inacessível assinalado** : uma linha « BAN indisponível » substitui os endereços e indica a causa
 - **Pesquisa em todos os campos** de todas as camadas vetoriais, sem escrever expressões
 - **Pesquisa por palavras** em qualquer ordem : `chatel step` encontra « STEP Chatel Montagne »
+- **Pesquisa de parcela cadastral** (França) : escreva a secção e o número (`AB 12`, ou `AB 12 Cusset` para indicar o concelho) ; contorno ao passar o rato, zoom ao clicar
 - **Pesquisa de coordenadas** WGS84 e Lambert 93
 - **Geocodificação inversa** a partir do menu **⋮** : clique no mapa, endereço BAN mais próximo (raio configurável, 25 m por defeito)
 - **Vista de rua** com o botão de **binóculos** : Google Street View, Mapillary, Panoramax, Bing Streetside, ou copiar as coordenadas
@@ -499,6 +525,7 @@ Ein einziges Feld akzeptiert eine Adresse, einen Fachwert (Schachtnummer, Flurst
 - **Nicht erreichbarer Geocoder wird angezeigt** : eine Zeile « BAN nicht erreichbar » ersetzt die Adressen und nennt die Ursache
 - **Suche in allen Feldern** aller Vektorebenen, ohne Ausdrücke zu schreiben
 - **Wortsuche** in beliebiger Reihenfolge : `chatel step` findet « STEP Chatel Montagne »
+- **Flurstückssuche** (Frankreich) : Flur und Nummer eingeben (`AB 12`, oder `AB 12 Cusset`, um die Gemeinde zu nennen) ; Umriss beim Überfahren, Zoom beim Klicken
 - **Koordinatensuche** in WGS84 und Lambert 93
 - **Rückwärts-Geokodierung** über das Menü **⋮** : Klick auf die Karte, nächste BAN-Adresse (konfigurierbarer Radius, standardmäßig 25 m)
 - **Straßenansicht** mit der **Fernglas**-Schaltfläche : Google Street View, Mapillary, Panoramax, Bing Streetside oder Koordinaten kopieren
@@ -529,8 +556,8 @@ d2 --theme 200 magic_search.d2 magic_search.svg
 | Dossier | Rôle |
 |---|---|
 | `ui/` | Barre flottante, panneau ancrable, dialogue de configuration, styles partagés |
-| `core/` | Index et cache, géocodage inverse, vue de rue, favoris, coordonnées, compatibilité Qt 5 / Qt 6 |
-| `providers/` | Sources de résultats : BAN, OSM/Nominatim, couches du projet ; diagnostic des pannes réseau des géocodeurs (`net_errors.py`) |
+| `core/` | Index et cache, géocodage inverse, vue de rue, favoris, coordonnées, parcelles du cadastre (`parcel_query.py` : analyse de la saisie, filtre WFS, tri), compatibilité Qt 5 / Qt 6 |
+| `providers/` | Sources de résultats : BAN, OSM/Nominatim, cadastre IGN (`cadastre_provider.py`), couches du projet ; diagnostic des pannes réseau des géocodeurs (`net_errors.py`) |
 | `tests/` | Tests unitaires exécutables hors QGIS |
 | `scripts/` | Publication sur `plugins.qgis.org` |
 | `screenshot/` | Captures de ce README, exclues du ZIP publié |
@@ -547,13 +574,15 @@ Les tests s'exécutent **hors QGIS** : les modules `qgis.core` et `qgis.PyQt` so
 
 La couche de compatibilité Qt 5 / Qt 6 y est testée sur des événements souris simulés des deux familles — un événement Qt 6 sans `pos()` ni `globalPos()`, un événement Qt 5 sans `position()` — ce qui vérifie le portage sans installer les deux versions de QGIS.
 
+La recherche de parcelle a son propre fichier (`tests/test_parcels.py`, sans doublure : `core/parcel_query.py` n'importe rien de QGIS) : formes de saisie acceptées et refusées (un numéro de filière ou de regard ne déclenche aucune requête), motif de commune, filtre CQL avec ou sans commune, tri et filtrage des réponses du WFS. L'ensemble compte 77 tests.
+
 ---
 
 ## 📜 Changelog
 
 | Version | Notes |
 |---------|-------|
-| **En cours** | Géocodeur injoignable signalé dans la liste : **⚠ BAN indisponible** et sa cause (pas de connexion, pas de réponse en 10 s, erreur HTTP du service), y compris pour l'adresse au clic — interface accentuée dans les 5 langues — textes du cache corrigés en EN/ES/PT/DE — captures d'écran dans ce README |
+| **2.3.0** | **Recherche de parcelle du cadastre** : tapez `AB 12` (ou `AB 12 Cusset`) — numéro exact dans 20 km autour de la carte, ou dans la commune donnée, partout en France ; contour au survol, zoom au clic — géocodeur injoignable signalé dans la liste : **⚠ BAN indisponible** et sa cause (pas de connexion, pas de réponse en 10 s, erreur HTTP du service), y compris pour l'adresse au clic — interface accentuée dans les 5 langues — textes du cache corrigés en EN/ES/PT/DE — captures d'écran dans ce README |
 | **2.2.0** | **Nouvelle barre de recherche** (barre flottante et panneau) : puce de périmètre, état de l'index, jumelles, menu **⋮** — liste de résultats sur deux niveaux avec distance ou nombre d'objets, lignes resserrées quand les résultats sont nombreux, navigation au clavier — **recherche par mots** dans n'importe quel ordre — adresses et coordonnées classées par distance au centre de la carte — indexation 3 à 3,6 fois plus rapide, sans gel — raccourci **`Ctrl+Alt+F`** — corrections : favoris effacés en validant la configuration, couche modifiée non détectée, NULL de shapefile indexés, dates illisibles |
 | **2.1.1** | Correction d'un plantage sous QGIS 4 / Qt 6 (lecture sans géométrie) |
 | **2.1.0** | Indexation pilotée par un budget de temps — lecture restreinte aux champs indexés — journal `indexation.log` à côté du cache — empreintes en blake2b |

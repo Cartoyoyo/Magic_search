@@ -33,13 +33,15 @@ class MagicSearchDockWidget(PillMixin, QDockWidget):
     remove_favorite_requested = pyqtSignal(int)
     scope_changed = pyqtSignal(bool)   # True = toutes les couches
 
-    def __init__(self, iface, index_manager, ban_provider, osm_provider, layer_provider, parent=None):
+    def __init__(self, iface, index_manager, ban_provider, osm_provider, layer_provider, parent=None,
+                 cadastre_provider=None):
         super().__init__("Magic Search", parent)
         self._iface = iface
         self._index_manager = index_manager
         self._ban_provider = ban_provider
         self._osm_provider = osm_provider
         self._layer_provider = layer_provider
+        self._cadastre_provider = cadastre_provider
 
         main_win = iface.mainWindow()
         self.event_filter = StayOnTopEventFilter(self, main_win)
@@ -47,6 +49,7 @@ class MagicSearchDockWidget(PillMixin, QDockWidget):
 
         self._ban_results = []
         self._osm_results = []
+        self._parcel_results = []
         self._layer_results = []
         self._coord_results = []
         self._geo_errors = {}
@@ -81,6 +84,10 @@ class MagicSearchDockWidget(PillMixin, QDockWidget):
         self._osm_provider.results_ready.connect(self._on_osm_results)
         self._ban_provider.failed.connect(self._on_ban_failed)
         self._osm_provider.failed.connect(self._on_osm_failed)
+        if self._cadastre_provider is not None:
+            self._cadastre_provider.results_ready.connect(self._on_parcel_results)
+            self._cadastre_provider.none_found.connect(self._on_parcel_none)
+            self._cadastre_provider.failed.connect(self._on_parcel_failed)
         self._layer_provider.results_ready.connect(self._on_layer_results)
 
         self._index_debounce = QTimer()
@@ -176,11 +183,13 @@ class MagicSearchDockWidget(PillMixin, QDockWidget):
             self._clear_list()
             self._ban_results = []
             self._osm_results = []
+            self._parcel_results = []
             self._layer_results = []
             self._coord_results = []
             self._geo_errors = {}
             self._ban_provider.cancel()
             self._osm_provider.cancel()
+            self._cancel_parcels()
             return
 
         coords = coordinate_candidates(
@@ -193,8 +202,10 @@ class MagicSearchDockWidget(PillMixin, QDockWidget):
             # metier peut ressembler a une coordonnee).
             self._ban_provider.cancel()
             self._osm_provider.cancel()
+            self._cancel_parcels()
             self._ban_results = []
             self._osm_results = []
+            self._parcel_results = []
             self._layer_results = []
             self._geo_errors = {}
             self._coord_results = coords
@@ -238,7 +249,8 @@ class MagicSearchDockWidget(PillMixin, QDockWidget):
             self._ban_results, self._osm_results, self._layer_results,
             self._coord_results, query=text,
             center=geo_actions.canvas_center_lonlat(self._iface),
-            show_all=self._show_all, geo_errors=self._geo_errors
+            show_all=self._show_all, geo_errors=self._geo_errors,
+            parcel_results=self._parcel_results
         )
         self._refresh_footer()
         self._adjust_dock_size()
@@ -275,9 +287,12 @@ class MagicSearchDockWidget(PillMixin, QDockWidget):
         source = data.get('source', '')
         if source in ('ban', 'osm', 'coord'):
             self._zoom_to_ban(data)
+        elif source == 'parcel':
+            self._zoom_to_parcel(data)
+            self._flash_parcel(data)
         elif source in ('layer', 'layer_group'):
             self._zoom_to_features(data)
-        if source in ('ban', 'osm', 'layer', 'layer_group'):
+        if source in ('ban', 'osm', 'parcel', 'layer', 'layer_group'):
             self._push_history(self._input.text())
 
     def _on_result_hovered(self, data):
@@ -285,6 +300,8 @@ class MagicSearchDockWidget(PillMixin, QDockWidget):
         source = data.get('source', '')
         if source in ('ban', 'osm', 'coord'):
             self._highlight_ban(data)
+        elif source == 'parcel':
+            self._highlight_parcel(data)
         elif source == 'layer':
             self._highlight_features(data)
 
@@ -333,6 +350,7 @@ class MagicSearchDockWidget(PillMixin, QDockWidget):
                 (self._ban_provider.failed, self._on_ban_failed),
                 (self._osm_provider.failed, self._on_osm_failed),
                 (self._layer_provider.results_ready, self._on_layer_results),
+                *self._cadastre_connections(),
                 (self._index_manager.sync_state_changed, self._update_sync_style),
                 (self._index_manager.layer_ready, self._on_index_changed),
                 (self._index_manager.indexing_finished, self._on_index_updated)):

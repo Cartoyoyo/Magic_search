@@ -12,6 +12,8 @@ from qgis.gui import QgsRubberBand
 
 VC_TURQUOISE = '#00a096'
 COLOR_HIGHLIGHT = '#ff00ff'
+COLOR_PARCEL = '#b7791f'   # parcelle du cadastre (ambre)
+MIN_PARCEL_SCALE = 500     # on ne zoome pas plus pres que 1:500 sur une parcelle
 
 # Echelles de zoom sur un resultat de couche.
 # Un point n'a pas d'emprise : sans echelle imposee, le canevas resterait ou
@@ -73,6 +75,14 @@ def _point_geom_type():
     except AttributeError:
         from qgis.core import QgsWkbTypes
         return QgsWkbTypes.GeometryType.PointGeometry
+
+
+def _polygon_geom_type():
+    try:
+        return Qgis.GeometryType.Polygon           # QGIS >= 3.30
+    except AttributeError:
+        from qgis.core import QgsWkbTypes
+        return QgsWkbTypes.GeometryType.PolygonGeometry
 
 
 def _circle_icon():
@@ -234,6 +244,65 @@ def make_features_rubber(iface, layer_id, fids, color=COLOR_HIGHLIGHT, max_featu
             # addGeometry(geom, layer), attend un QgsMapLayer et devient
             # ambigue quand on lui passe None sous PyQt6.
             rb.addGeometry(geom, crs_dst)
+    return rb
+
+
+def parcel_geometry(polygons):
+    """Contour d'une parcelle (liste de polygones, chacun liste d'anneaux de [x, y]
+    en Lambert 93) -> QgsGeometry multipolygone, ou None."""
+    try:
+        rings = [[[QgsPointXY(x, y) for x, y in ring] for ring in poly] for poly in polygons if poly]
+    except (TypeError, ValueError):
+        return None
+    if not rings:
+        return None
+    geom = QgsGeometry.fromMultiPolygonXY(rings)
+    return geom if geom is not None and not geom.isNull() else None
+
+
+def _parcel_in_canvas_crs(iface, polygons):
+    geom = parcel_geometry(polygons)
+    if geom is None:
+        return None, None
+    crs_dst = iface.mapCanvas().mapSettings().destinationCrs()
+    crs_src = QgsCoordinateReferenceSystem('EPSG:2154')
+    if crs_src != crs_dst:
+        geom.transform(QgsCoordinateTransform(crs_src, crs_dst, QgsProject.instance()))
+    return geom, crs_dst
+
+
+def zoom_to_parcel(iface, polygons):
+    """Cadre le canevas sur une parcelle du cadastre (contour en Lambert 93) :
+    l'emprise agrandie x2, sans jamais depasser le 1:MIN_PARCEL_SCALE."""
+    geom, _crs = _parcel_in_canvas_crs(iface, polygons)
+    if geom is None:
+        return False
+    canvas = iface.mapCanvas()
+    bbox = geom.boundingBox()
+    center = bbox.center()
+    if bbox.isEmpty():
+        canvas.setCenter(center)
+        canvas.zoomScale(MIN_PARCEL_SCALE)
+    else:
+        bbox.scale(2.0)
+        canvas.setExtent(bbox)
+        if canvas.scale() < MIN_PARCEL_SCALE:
+            canvas.setCenter(center)
+            canvas.zoomScale(MIN_PARCEL_SCALE)
+    canvas.refresh()
+    return True
+
+
+def make_parcel_rubber(iface, polygons, color=COLOR_PARCEL):
+    """Surbrillance du contour d'une parcelle (QgsRubberBand polygone), ou None."""
+    geom, crs_dst = _parcel_in_canvas_crs(iface, polygons)
+    if geom is None:
+        return None
+    rb = QgsRubberBand(iface.mapCanvas(), _polygon_geom_type())
+    rb.setColor(QColor(color))
+    rb.setWidth(3)
+    rb.setFillColor(QColor(183, 121, 31, 60))
+    rb.addGeometry(geom, crs_dst)
     return rb
 
 

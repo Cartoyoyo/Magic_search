@@ -17,6 +17,7 @@ from qgis.PyQt.QtWidgets import (
 )
 from qgis.PyQt.QtCore import Qt, QTimer, pyqtSignal, QPoint, QEvent, QRect, QRectF, QSize
 from qgis.PyQt.QtGui import QColor, QCursor, QPainter, QPen, QBrush, QPixmap, QIcon
+from qgis.core import Qgis
 
 from .ui_common import StayOnTopEventFilter, sync_button_glyph
 from ..core.qt_compat import event_pos, event_global_pos
@@ -274,6 +275,11 @@ def _highlight(text, query):
     return ''.join(out)
 
 
+def _fmt_area(n):
+    """1750 -> '1 750' (espace insecable fine)."""
+    return '{:,}'.format(int(n)).replace(',', '\u202f')
+
+
 def _distance_text(center, lon, lat):
     """Distance a vol d'oiseau depuis le centre de la carte, ou ''."""
     if not center or lon is None or lat is None:
@@ -308,6 +314,8 @@ def _source_color(data):
         return '#f59e0b'
     if source == 'coord':
         return VC_NAVY
+    if source == 'parcel':
+        return geo_actions.COLOR_PARCEL
     return _color_for_layer(data.get('layer_id', ''))[1]
 
 
@@ -342,6 +350,10 @@ class ResultItem(QFrame):
                 kind = tr(BAN_TYPES[kind])
             sub = '%s %s%s' % (tr('sub_address'), source.upper(),
                                ' · ' + kind if kind else '')
+            right = _distance_text(center, data.get('lon'), data.get('lat'))
+        elif source == 'parcel':
+            main = _highlight('%s · %s' % (data.get('label', ''), data.get('commune', '')), query)
+            sub = tr('sub_parcel') + (' · %s m²' % _fmt_area(data['area']) if data.get('area') else '')
             right = _distance_text(center, data.get('lon'), data.get('lat'))
         elif source == 'coord':
             main = html.escape(data.get('label', ''))
@@ -480,6 +492,25 @@ class NoticeItem(QFrame):
 # Liste de resultats (carte separee sous la barre)
 # ============================================================
 
+def _cadastre_notice(reason, info):
+    """(titre, detail) de la ligne d'avis du cadastre : une panne reseau (`info` = statut
+    HTTP) ou le constat "aucune parcelle" (reason == 'empty', `info` = dict du fournisseur)."""
+    if reason != 'empty':
+        return net_errors.describe(tr('src_cadastre'), reason, info)
+    title = tr('parcel_none', label=info.get('label', ''))
+    sections = info.get('sections') or []
+    if info.get('commune') and sections:
+        where = sections[0][0]
+        detail = tr('parcel_none_sections', commune=info['commune'], n=info.get('numero', ''),
+                    where=where, sections=', '.join(sections[0][1]))
+    elif info.get('commune'):
+        detail = tr('parcel_none_commune', commune=info['commune'])
+    else:
+        km = info.get('radius_km')
+        detail = tr('parcel_none_radius', km=('%d' % km) if km else '20', label=info.get('label', ''))
+    return title, detail
+
+
 class DropdownWidget(QFrame):
     """Liste de resultats du modele M2c : carte arrondie sous la pilule,
     lignes serrees, pied avec compteur et etat de l'index."""
@@ -570,7 +601,7 @@ class DropdownWidget(QFrame):
 
     def show_results(self, ban_results, osm_results, layer_results,
                      coord_results=(), query='', center=None, show_all=False,
-                     geo_errors=None):
+                     geo_errors=None, parcel_results=()):
         """`geo_errors` : {'ban'|'osm': (cause, statut HTTP)} pour un
         geocodeur qui n'a pas pu repondre (voir providers/net_errors)."""
         self._clear()
@@ -583,6 +614,16 @@ class DropdownWidget(QFrame):
         for coord in coord_results:
             rows.append(('item', {**coord, 'source': 'coord'}))
             shown += 1
+        # Parcelle du cadastre ("AB 12") : une saisie de ce genre est tres precise,
+        # ses reponses passent avant les adresses.
+        if geo_errors and 'cadastre' in geo_errors:
+            rows.append(('notice', 'cadastre', geo_errors['cadastre']))
+        else:
+            for r in parcel_results:
+                if shown >= limit:
+                    break
+                rows.append(('item', {**r, 'source': 'parcel'}))
+                shown += 1
         for source, results in (('ban', ban_results), ('osm', osm_results)):
             if geo_errors and source in geo_errors:
                 # Geocodeur injoignable : sans cette ligne, la panne passait
@@ -595,7 +636,7 @@ class DropdownWidget(QFrame):
                 rows.append(('item', {**r, 'source': source}))
                 shown += 1
 
-        total = len(coord_results) + len(ban_results) + len(osm_results)
+        total = len(coord_results) + len(parcel_results) + len(ban_results) + len(osm_results)
         for group in layer_results:
             total += group['total_matches']
             for match in group.get('matches', []):
@@ -624,7 +665,10 @@ class DropdownWidget(QFrame):
         notices = 0
         for row in rows:
             if row[0] == 'notice':
-                title, detail = net_errors.describe(row[1].upper(), *row[2])
+                if row[1] == 'cadastre':
+                    title, detail = _cadastre_notice(*row[2])
+                else:
+                    title, detail = net_errors.describe(row[1].upper(), *row[2])
                 notice = NoticeItem(title, detail, opacity=self._opacity, metrics=metrics)
                 self._rows_layout.addWidget(notice)
                 self._widgets.append(notice)
@@ -1049,6 +1093,57 @@ class PillMixin:
         self._geo_errors['osm'] = (reason, status)
         self._refresh_list()
 
+    def _on_parcel_results(self, results):
+        self._parcel_results = results
+        if results:
+            self._geo_errors.pop('cadastre', None)
+        self._refresh_list()
+
+    def _on_parcel_none(self, info):
+        self._parcel_results = []
+        self._geo_errors['cadastre'] = ('empty', info)
+        self._refresh_list()
+
+    def _on_parcel_failed(self, reason, status):
+        self._parcel_results = []
+        self._geo_errors['cadastre'] = (reason, status)
+        self._refresh_list()
+
+    def _cadastre_connections(self):
+        """Les (signal, fente) du cadastre, vides si le fournisseur manque."""
+        p = self._cadastre_provider
+        if p is None:
+            return ()
+        return ((p.results_ready, self._on_parcel_results), (p.none_found, self._on_parcel_none),
+                (p.failed, self._on_parcel_failed))
+
+    def _cancel_parcels(self):
+        if self._cadastre_provider is not None:
+            self._cadastre_provider.cancel()
+
+    def _zoom_to_parcel(self, data):
+        geo_actions.zoom_to_parcel(self._iface, data.get('polygons', []))
+        area = (' · %s m²' % _fmt_area(data['area'])) if data.get('area') else ''
+        self._iface.messageBar().pushMessage(
+            'Magic Search', tr('parcel_status', label=data.get('label', ''), commune=data.get('commune', ''),
+                               area=area, idu=data.get('idu', '')),
+            Qgis.MessageLevel.Info, 8)
+
+    def _flash_parcel(self, data):
+        """Contour de la parcelle choisie, laisse 8 s sur la carte (le temps de la
+        reconnaitre) puis efface ; un survol ou une autre selection le remplace avant."""
+        rb = geo_actions.make_parcel_rubber(self._iface, data.get('polygons', []))
+        self._rubber_band = rb
+        if rb is not None:
+            QTimer.singleShot(8000, lambda: self._release_flash(rb))
+
+    def _release_flash(self, rb):
+        if self._rubber_band is rb:
+            self._clear_rubber_band()
+
+    def _highlight_parcel(self, data):
+        self._rubber_band = geo_actions.make_parcel_rubber(self._iface, data.get('polygons', []))
+
     def _search_geocoders(self, text):
         """Interroge BAN et OSM. L'avertissement d'un geocodeur relance reste
         affiche jusqu'a sa reponse (pas de clignotement a chaque touche) ;
@@ -1057,6 +1152,10 @@ class PillMixin:
         for source, provider in (('ban', self._ban_provider), ('osm', self._osm_provider)):
             if not provider.search(text):
                 self._geo_errors.pop(source, None)
+        # "AB 12" / "AB 12 Cusset" : parcelle du cadastre ; l'IGN n'est interroge que si la saisie a cette forme
+        if self._cadastre_provider is None or not self._cadastre_provider.search(text):
+            self._geo_errors.pop('cadastre', None)
+            self._parcel_results = []
 
     def _refresh_footer(self):
         """Pied de liste : etat, part des couches indexees, volume."""
@@ -1113,7 +1212,8 @@ class MagicSearchWidget(PillMixin, QDialog):
     remove_favorite_requested = pyqtSignal(int)
     scope_changed = pyqtSignal(bool)   # True = toutes les couches
 
-    def __init__(self, iface, index_manager, ban_provider, osm_provider, layer_provider, parent=None, opacity=100):
+    def __init__(self, iface, index_manager, ban_provider, osm_provider, layer_provider, parent=None, opacity=100,
+                 cadastre_provider=None):
         main_win = iface.mainWindow()
         super().__init__(main_win, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -1128,9 +1228,11 @@ class MagicSearchWidget(PillMixin, QDialog):
         self._ban_provider = ban_provider
         self._osm_provider = osm_provider
         self._layer_provider = layer_provider
+        self._cadastre_provider = cadastre_provider
         self._rubber_band = None
         self._ban_results = []
         self._osm_results = []
+        self._parcel_results = []
         self._layer_results = []
         self._coord_results = []
         self._geo_errors = {}
@@ -1191,6 +1293,10 @@ class MagicSearchWidget(PillMixin, QDialog):
         self._osm_provider.results_ready.connect(self._on_osm_results)
         self._ban_provider.failed.connect(self._on_ban_failed)
         self._osm_provider.failed.connect(self._on_osm_failed)
+        if self._cadastre_provider is not None:
+            self._cadastre_provider.results_ready.connect(self._on_parcel_results)
+            self._cadastre_provider.none_found.connect(self._on_parcel_none)
+            self._cadastre_provider.failed.connect(self._on_parcel_failed)
         self._layer_provider.results_ready.connect(self._on_layer_results)
         # Methode liee et non lambda : Qt coupe d'office une connexion vers
         # une methode d'un widget detruit, pas vers une lambda (apres une
@@ -1494,11 +1600,13 @@ class MagicSearchWidget(PillMixin, QDialog):
             self._hide_dropdown()
             self._ban_results = []
             self._osm_results = []
+            self._parcel_results = []
             self._layer_results = []
             self._coord_results = []
             self._geo_errors = {}
             self._ban_provider.cancel()
             self._osm_provider.cancel()
+            self._cancel_parcels()
             return
 
         coords = coordinate_candidates(
@@ -1511,8 +1619,10 @@ class MagicSearchWidget(PillMixin, QDialog):
             # metier peut ressembler a une coordonnee).
             self._ban_provider.cancel()
             self._osm_provider.cancel()
+            self._cancel_parcels()
             self._ban_results = []
             self._osm_results = []
+            self._parcel_results = []
             self._layer_results = []
             self._geo_errors = {}
             self._coord_results = coords
@@ -1554,7 +1664,8 @@ class MagicSearchWidget(PillMixin, QDialog):
             self._ban_results, self._osm_results, self._layer_results,
             self._coord_results, query=text,
             center=geo_actions.canvas_center_lonlat(self._iface),
-            show_all=self._show_all, geo_errors=self._geo_errors
+            show_all=self._show_all, geo_errors=self._geo_errors,
+            parcel_results=self._parcel_results
         )
         self._refresh_footer()
         self.adjustSize()
@@ -1582,18 +1693,24 @@ class MagicSearchWidget(PillMixin, QDialog):
         source = data.get('source', '')
         if source in ('ban', 'osm', 'coord'):
             self._zoom_to_ban(data)
+        elif source == 'parcel':
+            self._zoom_to_parcel(data)
         elif source in ('layer', 'layer_group'):
             self._zoom_to_features(data)
-        if source in ('ban', 'osm', 'layer', 'layer_group'):
+        if source in ('ban', 'osm', 'parcel', 'layer', 'layer_group'):
             self._push_history(self._input.text())
         self._hide_dropdown()
         self._input.clear()
+        if source == 'parcel':
+            self._flash_parcel(data)   # apres la fermeture de la liste et le vidage du champ, qui effacent les reperes
 
     def _on_result_hovered(self, data):
         self._clear_rubber_band()
         source = data.get('source', '')
         if source in ('ban', 'osm', 'coord'):
             self._highlight_ban(data)
+        elif source == 'parcel':
+            self._highlight_parcel(data)
         elif source == 'layer':
             self._highlight_features(data)
 
@@ -1641,6 +1758,7 @@ class MagicSearchWidget(PillMixin, QDialog):
                 (self._ban_provider.failed, self._on_ban_failed),
                 (self._osm_provider.failed, self._on_osm_failed),
                 (self._layer_provider.results_ready, self._on_layer_results),
+                *self._cadastre_connections(),
                 (self._index_manager.sync_state_changed, self._update_sync_style),
                 (self._index_manager.indexing_started, self._on_indexing_started),
                 (self._index_manager.indexing_progress, self._set_status),

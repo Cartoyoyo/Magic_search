@@ -61,6 +61,7 @@ class MagicSearch:
         self.shortcut = None
         self.index_manager = None
         self.ban_provider = None
+        self.cadastre_provider = None
         self.osm_provider = None
         self.layer_provider = None
         self.ban_reverse_provider = None
@@ -80,11 +81,17 @@ class MagicSearch:
         from .core.favorite_tool import FavoriteTool
         from .providers.ban_provider import BanProvider, BanReverseProvider
         from .providers.osm_provider import OsmProvider
+        from .providers.cadastre_provider import CadastreProvider
         from .providers.layer_provider import LayerProvider
 
         self.index_manager = IndexManager()
         self.ban_provider = BanProvider()
         self.osm_provider = OsmProvider()
+        # Parcelle du cadastre ("AB 12", "AB 12 Cusset") : l'IGN n'est interroge que si la
+        # saisie a cette forme ; actif avec le geocodeur BAN (France), comme lui.
+        self.cadastre_provider = CadastreProvider()
+        self.cadastre_provider.set_focus_provider(
+            lambda: geo_actions.canvas_center_lonlat(self.iface))
         # Le BAN classe ses reponses par proximite du centre de la carte :
         # "rue de Paris" depuis Vichy donne la rue de Paris de Vichy.
         self.ban_provider.set_focus_provider(
@@ -259,7 +266,8 @@ class MagicSearch:
                     self.ban_provider,
                     self.osm_provider,
                     self.layer_provider,
-                    opacity=self._config.get('opacity', 100)
+                    opacity=self._config.get('opacity', 100),
+                    cadastre_provider=self.cadastre_provider
                 )
                 self.search_widget.config_requested.connect(self._open_config)
                 self.search_widget.sync_requested.connect(self._sync_now)
@@ -282,7 +290,8 @@ class MagicSearch:
                     self.ban_provider,
                     self.osm_provider,
                     self.layer_provider,
-                    self.iface.mainWindow()
+                    self.iface.mainWindow(),
+                    cadastre_provider=self.cadastre_provider
                 )
                 self.dock_widget.config_requested.connect(self._open_config)
                 self.dock_widget.sync_requested.connect(self._sync_now)
@@ -356,6 +365,8 @@ class MagicSearch:
             self.shortcut.deleteLater()
             self.shortcut = None
 
+        if self.cadastre_provider:
+            self.cadastre_provider.cancel()
         if self.search_widget:
             self.search_widget.cleanup()
             self.search_widget = None
@@ -433,6 +444,8 @@ class MagicSearch:
             self.ban_provider.set_postcode_filter(self._config.get('ban_postcode', ''))
         if self.osm_provider:
             self.osm_provider.set_enabled(geocoder == 'osm')
+        if self.cadastre_provider:
+            self.cadastre_provider.set_enabled(geocoder == 'ban')
         if self.reverse_tool:
             self.reverse_tool.set_radius(self._config.get('reverse_radius_m', 25))
 

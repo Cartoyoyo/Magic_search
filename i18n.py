@@ -274,6 +274,35 @@ TR = {
     'sub_coord': {
         'fr': "Coordonnées", 'en': "Coordinates", 'es': "Coordenadas",
         'pt': "Coordenadas", 'de': "Koordinaten"},
+    'src_cadastre': {
+        'fr': "Cadastre", 'en': "Cadastre", 'es': "Catastro", 'pt': "Cadastro", 'de': "Kataster"},
+    'sub_parcel': {
+        'fr': "Parcelle · cadastre IGN", 'en': "Parcel · IGN cadastre", 'es': "Parcela · catastro IGN",
+        'pt': "Parcela · cadastro IGN", 'de': "Flurstück · IGN-Kataster"},
+    'parcel_none': {
+        'fr': "Aucune parcelle {label}", 'en': "No parcel {label}", 'es': "Ninguna parcela {label}",
+        'pt': "Nenhuma parcela {label}", 'de': "Kein Flurstück {label}"},
+    'parcel_none_radius': {
+        'fr': "dans {km} km autour de la carte : ajoutez la commune (ex. {label} Cusset)",
+        'en': "within {km} km of the map centre: add the town (e.g. {label} Cusset)",
+        'es': "en {km} km alrededor del centro del mapa: añada el municipio (p. ej. {label} Cusset)",
+        'pt': "em {km} km à volta do centro do mapa: junte o concelho (ex. {label} Cusset)",
+        'de': "im Umkreis von {km} km um die Kartenmitte: Gemeinde ergänzen (z. B. {label} Cusset)"},
+    'parcel_none_commune': {
+        'fr': "dans « {commune} »", 'en': "in \"{commune}\"", 'es': "en «{commune}»",
+        'pt': "em «{commune}»", 'de': "in „{commune}“"},
+    'parcel_none_sections': {
+        'fr': "dans « {commune} » : le n° {n} existe à {where} en section {sections}",
+        'en': "in \"{commune}\": no. {n} exists in {where} in section {sections}",
+        'es': "en «{commune}»: el n.º {n} existe en {where} en la sección {sections}",
+        'pt': "em «{commune}»: o n.º {n} existe em {where} na secção {sections}",
+        'de': "in „{commune}“: Nr. {n} gibt es in {where} in Flur {sections}"},
+    'parcel_status': {
+        'fr': "Parcelle {label} · {commune}{area} · IDU {idu}",
+        'en': "Parcel {label} · {commune}{area} · IDU {idu}",
+        'es': "Parcela {label} · {commune}{area} · IDU {idu}",
+        'pt': "Parcela {label} · {commune}{area} · IDU {idu}",
+        'de': "Flurstück {label} · {commune}{area} · IDU {idu}"},
     'count_objects': {
         'fr': "{n} obj.", 'en': "{n} feat.", 'es': "{n} obj.", 'pt': "{n} obj.", 'de': "{n} Obj."},
     'footer_count': {
