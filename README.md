@@ -45,6 +45,8 @@
 
 <sub>Données réseau fictives posées sur de vraies adresses BAN de Vichy · fond de carte © contributeurs OpenStreetMap<br>Fictitious network data placed on real BAN addresses in Vichy · basemap © OpenStreetMap contributors</sub>
 
+<sub>Captures « parcelle » : plan cadastral © IGN (Géoplateforme), sans noms de rues ni de villes<br>"Parcel" screenshots: cadastral plan © IGN (Géoplateforme), no street or town names</sub>
+
 </div>
 
 ---
